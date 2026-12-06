@@ -1,0 +1,16 @@
+import type { ValidateFunction } from 'ajv';
+import { type ErrorCode } from './errors.js';
+import type { LLMRequest, Model, RoutingPolicy, JSONSchema, JSONValue } from './types.js';
+export declare const isObject: (x: unknown) => x is Record<string, unknown>;
+export declare const isInteger: (x: unknown, min?: number) => x is number;
+export declare const isString: (x: unknown, max?: number) => x is string;
+export declare const isToolName: (x: unknown) => x is string;
+export declare function assert(condition: unknown, code?: ErrorCode): asserts condition;
+export declare function jsonStringify(value: unknown, code?: ErrorCode, maxBytes?: number): string;
+export declare function schemaValidator(schema: JSONSchema): ValidateFunction;
+export declare function validateOutput(schema: JSONSchema, value: unknown): asserts value is JSONValue;
+export declare function validateRequest(value: unknown): asserts value is LLMRequest;
+export declare function validateModel(value: unknown): asserts value is Model;
+export declare function validatePolicy(value: unknown, models: readonly Model[]): asserts value is RoutingPolicy;
+export declare function validateProviderData(value: unknown): void;
+export declare function canonicalJson(value: unknown): string;
