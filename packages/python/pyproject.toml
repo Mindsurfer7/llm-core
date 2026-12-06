@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mindsurfer-llm-core"
+version = "0.1.0"
+description = "Explicit, policy-aware LLM protocols and execution for Python"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["httpx>=0.28.1,<0.29", "jsonschema[format]>=4.23,<5", "rfc8785>=0.1.4,<0.2"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+llm_core = ["py.typed"]
