@@ -1,5 +1,7 @@
 node_modules/
 dist/
+!packages/typescript/dist/
+!packages/typescript/dist/**
 build/
 *.egg-info/
 __pycache__/
