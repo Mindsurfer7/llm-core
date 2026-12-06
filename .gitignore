@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.venv*/
+.pytest_cache/
+.coverage
+coverage/
+.env
+.env.*
+!.env.example
+artifacts/
+*.tgz
+*.whl
