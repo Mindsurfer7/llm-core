@@ -1,0 +1,65 @@
+{
+  "description": "Synthetic sample only. Replace with explicitly approved provider/model IDs and current verified rates.",
+  "models": [
+    {
+      "id": "fast",
+      "provider": "openai",
+      "model": "fixture-fast-upstream",
+      "capabilities": [
+        "tools",
+        "json_schema",
+        "streaming"
+      ],
+      "context_window": 4096,
+      "max_output_tokens": 128,
+      "allowed_classifications": [
+        "public",
+        "internal"
+      ],
+      "input_nanos_per_token": 1000,
+      "output_nanos_per_token": 3000
+    },
+    {
+      "id": "deep",
+      "provider": "anthropic",
+      "model": "fixture-deep-upstream",
+      "capabilities": [
+        "tools",
+        "json_schema",
+        "streaming",
+        "reasoning"
+      ],
+      "context_window": 4096,
+      "max_output_tokens": 1024,
+      "allowed_classifications": [
+        "public",
+        "internal",
+        "confidential"
+      ],
+      "input_nanos_per_token": 1000,
+      "output_nanos_per_token": 3000,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "id": "public",
+      "provider": "google",
+      "model": "fixture-public-upstream",
+      "capabilities": [
+        "json_schema",
+        "streaming"
+      ],
+      "context_window": 4096,
+      "max_output_tokens": 1024,
+      "allowed_classifications": [
+        "public"
+      ],
+      "input_nanos_per_token": 1000,
+      "output_nanos_per_token": 3000
+    }
+  ]
+}
+

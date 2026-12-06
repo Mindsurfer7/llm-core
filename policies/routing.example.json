@@ -1,0 +1,22 @@
+{
+  "allowed_providers": [
+    "openai",
+    "anthropic",
+    "google"
+  ],
+  "routes": {
+    "*": [
+      "fast",
+      "deep",
+      "public",
+      "disabled"
+    ],
+    "private": [
+      "deep"
+    ]
+  },
+  "max_attempts": 3,
+  "timeout_ms": 30000,
+  "retry_ambiguous": false
+}
+

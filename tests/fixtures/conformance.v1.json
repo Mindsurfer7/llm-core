@@ -1,0 +1,1270 @@
+{
+  "version": 1,
+  "description": "Synthetic offline contract oracles. No real model pricing or product data.",
+  "models": [
+    {
+      "id": "fast",
+      "provider": "openai",
+      "model": "fixture-fast-upstream",
+      "capabilities": [
+        "tools",
+        "json_schema",
+        "streaming"
+      ],
+      "context_window": 4096,
+      "max_output_tokens": 128,
+      "allowed_classifications": [
+        "public",
+        "internal"
+      ],
+      "input_nanos_per_token": 1000,
+      "output_nanos_per_token": 3000
+    },
+    {
+      "id": "deep",
+      "provider": "anthropic",
+      "model": "fixture-deep-upstream",
+      "capabilities": [
+        "tools",
+        "json_schema",
+        "streaming",
+        "reasoning"
+      ],
+      "context_window": 4096,
+      "max_output_tokens": 1024,
+      "allowed_classifications": [
+        "public",
+        "internal",
+        "confidential"
+      ],
+      "input_nanos_per_token": 1000,
+      "output_nanos_per_token": 3000,
+      "reasoning_levels": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "id": "public",
+      "provider": "google",
+      "model": "fixture-public-upstream",
+      "capabilities": [
+        "json_schema",
+        "streaming"
+      ],
+      "context_window": 4096,
+      "max_output_tokens": 1024,
+      "allowed_classifications": [
+        "public"
+      ],
+      "input_nanos_per_token": 1000,
+      "output_nanos_per_token": 3000
+    },
+    {
+      "id": "disabled",
+      "provider": "openai",
+      "model": "fixture-disabled-upstream",
+      "capabilities": [
+        "tools",
+        "json_schema",
+        "streaming"
+      ],
+      "context_window": 4096,
+      "max_output_tokens": 1024,
+      "allowed_classifications": [
+        "public"
+      ],
+      "input_nanos_per_token": 1000,
+      "output_nanos_per_token": 3000,
+      "enabled": false
+    }
+  ],
+  "policy": {
+    "allowed_providers": [
+      "openai",
+      "anthropic",
+      "google"
+    ],
+    "routes": {
+      "*": [
+        "fast",
+        "deep",
+        "public",
+        "disabled"
+      ],
+      "private": [
+        "deep"
+      ]
+    },
+    "max_attempts": 3,
+    "timeout_ms": 30000,
+    "retry_ambiguous": false
+  },
+  "base_request": {
+    "version": 1,
+    "id": "request-fixture-1",
+    "project_id": "project-fixture",
+    "task": "chat",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Привет 🌊"
+      }
+    ],
+    "max_output_tokens": 64,
+    "data_classification": "public"
+  },
+  "routing": [
+    {
+      "name": "public-default",
+      "request_overrides": {},
+      "expected_ids": [
+        "fast",
+        "deep",
+        "public"
+      ]
+    },
+    {
+      "name": "confidential",
+      "request_overrides": {
+        "data_classification": "confidential"
+      },
+      "expected_ids": [
+        "deep"
+      ]
+    },
+    {
+      "name": "secret-denied",
+      "request_overrides": {
+        "data_classification": "secret"
+      },
+      "error": "policy_denied"
+    },
+    {
+      "name": "tools-capability",
+      "request_overrides": {
+        "tools": [
+          {
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "q"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ]
+      },
+      "expected_ids": [
+        "fast",
+        "deep"
+      ]
+    },
+    {
+      "name": "structured-capability",
+      "request_overrides": {
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "expected_ids": [
+        "fast",
+        "deep",
+        "public"
+      ]
+    },
+    {
+      "name": "reasoning-high",
+      "request_overrides": {
+        "reasoning": "high"
+      },
+      "expected_ids": [
+        "deep"
+      ]
+    },
+    {
+      "name": "pin-fast",
+      "request_overrides": {
+        "model": "fast"
+      },
+      "expected_ids": [
+        "fast"
+      ]
+    },
+    {
+      "name": "pin-cannot-override-classification",
+      "request_overrides": {
+        "model": "fast",
+        "data_classification": "confidential"
+      },
+      "error": "policy_denied"
+    },
+    {
+      "name": "route-pin-intersection",
+      "request_overrides": {
+        "model": "fast",
+        "task": "private"
+      },
+      "error": "policy_denied"
+    },
+    {
+      "name": "output-cap",
+      "request_overrides": {
+        "max_output_tokens": 256
+      },
+      "expected_ids": [
+        "deep",
+        "public"
+      ]
+    },
+    {
+      "name": "empty-provider-allowlist",
+      "request_overrides": {},
+      "policy_overrides": {
+        "allowed_providers": []
+      },
+      "error": "policy_denied"
+    },
+    {
+      "name": "model-allowlist",
+      "request_overrides": {},
+      "policy_overrides": {
+        "allowed_models": [
+          "public"
+        ]
+      },
+      "expected_ids": [
+        "public"
+      ]
+    },
+    {
+      "name": "unknown-route-model",
+      "request_overrides": {},
+      "policy_overrides": {
+        "routes": {
+          "*": [
+            "missing"
+          ]
+        }
+      },
+      "error": "configuration"
+    },
+    {
+      "name": "unknown-pinned-model",
+      "request_overrides": {
+        "model": "missing"
+      },
+      "error": "policy_denied"
+    },
+    {
+      "name": "context-bound",
+      "request_overrides": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        ]
+      },
+      "error": "policy_denied"
+    }
+  ],
+  "costs": [
+    {
+      "name": "known",
+      "model_id": "fast",
+      "input_tokens": 100,
+      "output_tokens": 10,
+      "expected": 130000
+    },
+    {
+      "name": "zero",
+      "model_id": "fast",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "expected": 0
+    },
+    {
+      "name": "unknown-input",
+      "model_id": "fast",
+      "input_tokens": null,
+      "output_tokens": 10,
+      "expected": null
+    },
+    {
+      "name": "unknown-output",
+      "model_id": "fast",
+      "input_tokens": 100,
+      "output_tokens": null,
+      "expected": null
+    }
+  ],
+  "http_errors": [
+    {
+      "status": 401,
+      "code": "auth",
+      "retryable": false,
+      "request_may_have_executed": false
+    },
+    {
+      "status": 403,
+      "code": "auth",
+      "retryable": false,
+      "request_may_have_executed": false
+    },
+    {
+      "status": 429,
+      "code": "rate_limit",
+      "retryable": true,
+      "request_may_have_executed": false
+    },
+    {
+      "status": 500,
+      "code": "unavailable",
+      "retryable": true,
+      "request_may_have_executed": true
+    },
+    {
+      "status": 503,
+      "code": "unavailable",
+      "retryable": true,
+      "request_may_have_executed": true
+    },
+    {
+      "status": 400,
+      "code": "invalid_request",
+      "retryable": false,
+      "request_may_have_executed": false
+    }
+  ],
+  "responses": [
+    {
+      "name": "openai-text",
+      "model_id": "fast",
+      "request_overrides": {},
+      "body": {
+        "model": "fixture-fast-upstream",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "Hello"
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 10,
+          "completion_tokens": 2,
+          "total_tokens": 12
+        }
+      },
+      "expected": {
+        "provider": "openai",
+        "model": "fixture-fast-upstream",
+        "text": "Hello",
+        "finish_reason": "stop",
+        "usage": {
+          "input_tokens": 10,
+          "output_tokens": 2,
+          "total_tokens": 12
+        },
+        "cost_nanos": 16000,
+        "tool_calls": []
+      }
+    },
+    {
+      "name": "openai-missing-usage-identity",
+      "model_id": "fast",
+      "request_overrides": {},
+      "body": {
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "Hello"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "provider": "openai",
+        "model": null,
+        "text": "Hello",
+        "finish_reason": "stop",
+        "usage": {
+          "input_tokens": null,
+          "output_tokens": null,
+          "total_tokens": null
+        },
+        "cost_nanos": null,
+        "tool_calls": []
+      }
+    },
+    {
+      "name": "openai-json",
+      "model_id": "fast",
+      "request_overrides": {
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "body": {
+        "model": "fixture-fast-upstream",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"ok\":true}"
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 10,
+          "completion_tokens": 2,
+          "total_tokens": 12
+        }
+      },
+      "expected": {
+        "text": "{\"ok\":true}",
+        "json": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "name": "openai-invalid-json-shape",
+      "model_id": "fast",
+      "request_overrides": {
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "body": {
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"ok\":\"yes\"}"
+            }
+          }
+        ]
+      },
+      "error": "schema"
+    },
+    {
+      "name": "openai-json-truncated",
+      "model_id": "fast",
+      "request_overrides": {
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "body": {
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "length",
+            "message": {
+              "role": "assistant",
+              "content": "{\"ok\":"
+            }
+          }
+        ]
+      },
+      "error": "protocol"
+    },
+    {
+      "name": "openai-refusal",
+      "model_id": "fast",
+      "request_overrides": {
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "body": {
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": null,
+              "refusal": "blocked"
+            }
+          }
+        ]
+      },
+      "error": "refusal"
+    },
+    {
+      "name": "anthropic-text",
+      "model_id": "deep",
+      "request_overrides": {},
+      "body": {
+        "id": "synthetic-message",
+        "type": "message",
+        "role": "assistant",
+        "model": "fixture-deep-upstream",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hello"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "usage": {
+          "input_tokens": 10,
+          "output_tokens": 2
+        }
+      },
+      "expected": {
+        "provider": "anthropic",
+        "model": "fixture-deep-upstream",
+        "text": "Hello",
+        "finish_reason": "stop",
+        "usage": {
+          "input_tokens": 10,
+          "output_tokens": 2,
+          "total_tokens": 12
+        },
+        "cost_nanos": 16000,
+        "tool_calls": []
+      }
+    },
+    {
+      "name": "google-text",
+      "model_id": "public",
+      "request_overrides": {},
+      "body": {
+        "modelVersion": "fixture-public-upstream",
+        "candidates": [
+          {
+            "index": 0,
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "Hello"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 10,
+          "candidatesTokenCount": 2,
+          "totalTokenCount": 12
+        }
+      },
+      "expected": {
+        "provider": "google",
+        "model": "fixture-public-upstream",
+        "text": "Hello",
+        "finish_reason": "stop",
+        "usage": {
+          "input_tokens": 10,
+          "output_tokens": 2,
+          "total_tokens": 12
+        },
+        "cost_nanos": 16000,
+        "tool_calls": []
+      }
+    },
+    {
+      "name": "openai-duplicate-json-keys",
+      "model_id": "fast",
+      "request_overrides": {
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "body": {
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"ok\":true,\"ok\":false}"
+            }
+          }
+        ]
+      },
+      "error": "schema"
+    },
+    {
+      "name": "openai-integral-json-numbers",
+      "model_id": "fast",
+      "request_overrides": {},
+      "body": {
+        "model": "fixture-fast-upstream",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "Hi"
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 10.0,
+          "completion_tokens": 2.0,
+          "total_tokens": 12.0
+        }
+      },
+      "expected": {
+        "usage": {
+          "input_tokens": 10,
+          "output_tokens": 2,
+          "total_tokens": 12
+        },
+        "cost_nanos": 16000
+      }
+    },
+    {
+      "name": "openai-invalid-format",
+      "model_id": "fast",
+      "request_overrides": {
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "email": {
+              "type": "string",
+              "format": "email"
+            }
+          },
+          "required": [
+            "email"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "body": {
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"email\":\"not-an-email\"}"
+            }
+          }
+        ]
+      },
+      "error": "schema"
+    }
+  ],
+  "input_estimate": {
+    "expected": 94
+  },
+  "invalid_requests": [
+    {
+      "name": "empty-id",
+      "request_overrides": {
+        "id": ""
+      }
+    },
+    {
+      "name": "unsafe-id",
+      "request_overrides": {
+        "id": "has spaces"
+      }
+    },
+    {
+      "name": "too-long-id",
+      "request_overrides": {
+        "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "invalid-token-bool",
+      "request_overrides": {
+        "max_output_tokens": true
+      }
+    },
+    {
+      "name": "too-many-tools",
+      "request_overrides": {
+        "tools": [
+          {
+            "name": "tool0",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool1",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool2",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool3",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool4",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool5",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool6",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool7",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool8",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool9",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool10",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool11",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool12",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool13",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool14",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool15",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool16",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool17",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool18",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool19",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool20",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool21",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool22",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool23",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool24",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool25",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool26",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool27",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool28",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool29",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool30",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool31",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool32",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool33",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool34",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool35",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool36",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool37",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool38",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool39",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool40",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool41",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool42",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool43",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool44",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool45",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool46",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool47",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool48",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool49",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool50",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool51",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool52",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool53",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool54",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool55",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool56",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool57",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool58",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool59",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool60",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool61",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool62",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool63",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "tool64",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-tool-name",
+      "request_overrides": {
+        "tools": [
+          {
+            "name": "contains.dots",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "remote-schema-ref",
+      "request_overrides": {
+        "response_schema": {
+          "$ref": "https://invalid.example/schema.json"
+        }
+      }
+    },
+    {
+      "name": "empty-tools-required",
+      "request_overrides": {
+        "tools": [],
+        "tool_choice": "required"
+      }
+    },
+    {
+      "name": "orphan-tool-result",
+      "request_overrides": {
+        "messages": [
+          {
+            "role": "tool",
+            "content": "x",
+            "tool_call_id": "unknown"
+          }
+        ]
+      }
+    },
+    {
+      "name": "late-system",
+      "request_overrides": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "x"
+          },
+          {
+            "role": "system",
+            "content": "late"
+          }
+        ]
+      }
+    }
+  ],
+  "input_estimates": [
+    {
+      "name": "number-formats",
+      "request_overrides": {
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": -0.0,
+              "maximum": 1.0,
+              "default": 1e-07
+            }
+          }
+        }
+      },
+      "expected": 183
+    },
+    {
+      "name": "numeric-key-order",
+      "request_overrides": {
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "2": {
+              "type": "string"
+            },
+            "10": {
+              "type": "string"
+            },
+            "1": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "expected": 189
+    },
+    {
+      "name": "unicode-key-order",
+      "request_overrides": {
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "€": {
+              "type": "number",
+              "const": 1e-07
+            },
+            "🌊": {
+              "type": "string"
+            },
+            "�": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "expected": 208
+    }
+  ]
+}
