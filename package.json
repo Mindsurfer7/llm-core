@@ -9,7 +9,7 @@
     "url": "git+https://github.com/Mindsurfer7/llm-core.git"
   },
   "engines": {
-    "node": ">=22.23.1"
+    "node": ">=22.24.0"
   },
   "main": "./packages/typescript/dist/index.js",
   "types": "./packages/typescript/dist/index.d.ts",
